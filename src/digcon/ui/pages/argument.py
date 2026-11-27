@@ -90,20 +90,80 @@ def _sync(scope: str, step: str) -> None:
     _bucket(scope, create=True)[step] = record
 
 
-def _record(cfg, scope: str, step: str) -> None:
-    _sync(scope, step)
+def record_group(cfg, pairs: list[tuple[str, str]], group: str) -> None:
+    """One signature for a page: record every determination of ``pairs`` that is not yet recorded on the present facts.
+
+    Each one keeps its own fingerprint, so a later change still marks only the steps it touches out of date.
+    """
+    ss = st.session_state
+    author = (ss.get(f"w.arg.sign.{group}.author") or "").strip()
+    day = (ss.get(f"w.arg.sign.{group}.date") or "").strip()
+    incomplete, done = [], 0
+    for scope, step in pairs:
+        _sync(scope, step)
+        data = (_bucket(scope) or {}).get(step)
+        if not data or not data.get("code"):
+            incomplete.append(f"{cfg.argument.step(step).title} (determination)")
+            continue
+        if ra.read_step(state.assessment(), cfg, scope, step).status == ra.CURRENT:
+            continue  # already recorded on the present facts
+        data.update(author=author, date=day)
+        _bucket(scope, create=True)[step] = Determination.model_validate(data).model_dump(mode="json")
+        current = state.assessment()
+        missing = ra.missing_fields(cfg, step, ra._record(current, scope, step))
+        if missing:
+            incomplete.append(f"{cfg.argument.step(step).title} ({', '.join(missing)})")
+            continue
+        rec = _bucket(scope)[step]
+        signature = ra.fingerprint(current, cfg, scope, step)
+        snapshot = {k: v for k, v in rec.items() if k != "history"}
+        snapshot["fingerprint"] = signature
+        rec["history"] = [*rec.get("history", []), snapshot]
+        rec["fingerprint"] = signature
+        done += 1
+    sync_derived_answers(cfg)
+    if incomplete:
+        ss[f"arg.msg.{group}"] = (f"Recorded {done}. " if done else "") + "Still to complete: " + "; ".join(incomplete) + "."
+
+
+def sign_row(cfg, pairs: list[tuple[str, str]], group: str, label: str) -> None:
+    """Recorded by, date and one button for every step of the page. Pre-filled with the last signer."""
+    last = [r for r in (_stored(s, t) for s, t in pairs) if r.get("author")]
+    state.seed(f"w.arg.sign.{group}.author", last[-1]["author"] if last else "")
+    state.seed(f"w.arg.sign.{group}.date", last[-1]["date"] if last else "")
+    open_steps = [t for s, t in pairs if ra.read_step(state.assessment(), cfg, s, t).status != ra.CURRENT]
+    with st.container(border=True):
+        st.caption(f"{len(open_steps)} step(s) to record." if open_steps else "Every step is recorded on the present facts.")
+        c1, c2, c3 = st.columns([2, 2, 3], vertical_alignment="bottom")
+        c1.text_input("Recorded by", key=f"w.arg.sign.{group}.author")
+        c2.text_input("Date (YYYY-MM-DD)", key=f"w.arg.sign.{group}.date")
+        c3.button(label, key=f"arg.record.{group}", on_click=record_group, args=(cfg, pairs, group),
+                  type="primary" if open_steps else "secondary")
+        msg = st.session_state.pop(f"arg.msg.{group}", None)
+        if msg:
+            st.warning(msg)
+
+
+# -- C32 and C33: answered from the argument -----------------------------------------------
+
+DERIVED = "Derived from the argument per right (4.2)."
+
+
+def sync_derived_answers(cfg) -> None:
+    """C32 (necessity) and C33 (proportionality) are no longer asked: they carry the argument's reasons.
+
+    An answer a person wrote earlier is kept as it is; only absent or derived answers are written.
+    """
     current = state.assessment()
-    rec = ra._record(current, scope, step)
-    missing = ra.missing_fields(cfg, step, rec)
-    if missing:
-        st.session_state[f"arg.msg.{scope}.{step}"] = "Still to complete: " + ", ".join(missing) + "."
-        return
-    signature = ra.fingerprint(current, cfg, scope, step)
-    data = _bucket(scope)[step]
-    snapshot = {k: v for k, v in rec.model_dump(mode="json").items() if k != "history"}
-    snapshot["fingerprint"] = signature
-    data["history"] = [*data.get("history", []), snapshot]
-    data["fingerprint"] = signature
+    answers = state.store()["answers"]
+    for qid, value in ra.derived_answers(current, cfg).items():
+        existing = answers.get(qid)
+        if existing is not None and existing.get("detail") != DERIVED:
+            continue
+        if value is None:
+            answers.pop(qid, None)
+        else:
+            answers[qid] = {"question_id": qid, "state": None, "value": value, "detail": DERIVED, "evidence_refs": []}
 
 
 # -- one determination ---------------------------------------------------------------------
@@ -168,13 +228,6 @@ def determination(cfg, scope: str, step: str, *, compact: bool = False) -> None:
             st.caption("A different view within the team stays on record and is shown in the report. It does not change the position.")
             st.text_area("Dissenting view", key=_key(scope, step, "dissent"), on_change=_sync, args=(scope, step), height=68)
             st.text_input("Author of the dissent", key=_key(scope, step, "dissent_by"), on_change=_sync, args=(scope, step))
-    c1, c2, c3 = st.columns([2, 2, 2], vertical_alignment="bottom")
-    c1.text_input("Recorded by", key=_key(scope, step, "author"), on_change=_sync, args=(scope, step))
-    c2.text_input("Date (YYYY-MM-DD)", key=_key(scope, step, "date"), on_change=_sync, args=(scope, step))
-    c3.button("Record this determination", key=f"arg.record.{scope}.{step}", on_click=_record, args=(cfg, scope, step))
-    msg = st.session_state.pop(f"arg.msg.{scope}.{step}", None)
-    if msg:
-        st.warning(msg)
     if stored.get("history"):
         with st.expander(f"Earlier determinations ({len(stored['history'])})"):
             for h in reversed(stored["history"]):
@@ -223,6 +276,7 @@ def _record_screening(cfg) -> None:
         snapshot["fingerprint"] = signature
         rec["history"] = [*rec.get("history", []), snapshot]
         rec["fingerprint"] = signature
+    sync_derived_answers(cfg)
     if incomplete:
         ss["arg.msg.screening"] = "Not recorded: " + "; ".join(incomplete) + "."
 
@@ -361,12 +415,14 @@ def render_rights(cfg, result) -> None:
                    "aim as the use actually achieves it.")
         for step in ra.SYSTEM_STEPS:
             step_box(cfg, "SYSTEM", step)
+        sign_row(cfg, [("SYSTEM", s) for s in ra.SYSTEM_STEPS], "shared", "Record the shared steps")
 
-    st.markdown(f"**The argument for {card.title.split(',')[0]}**")
-    for step in ("B1", "B2", "B3R", "B3E", "B4", "B5", "B6"):
-        if step not in pos.required:
-            continue
+    name = card.title.split(',')[0]
+    st.markdown(f"**The argument for {name}**")
+    steps = [s for s in ("B1", "B2", "B3R", "B3E", "B4", "B5", "B6") if s in pos.required]
+    for step in steps:
         step_box(cfg, right, step)
+    sign_row(cfg, [(right, s) for s in steps], f"right.{right}", f"Record the argument for {name}")
     hidden = [s for s in ("B4", "B5", "B6") if s not in pos.required]
     if hidden and any(i.ref in ("B3R", "B3E") for i in pos.items):
         st.caption("Necessity, guarantees and balancing are not asked while a limit is at issue: no balancing can "
@@ -390,12 +446,16 @@ def render_cross(cfg, result) -> None:
     engaged = ra.engaged(current, cfg)
     st.markdown("**The rights taken together.** Two questions that the argument for one right cannot answer alone, "
                 "then the position of every right.")
+    cross = []
     if len(engaged) >= 2:
         step_box(cfg, "CROSS", "C1")
+        cross.append(("CROSS", "C1"))
     else:
         st.caption("Cumulative interference (C1) is asked when two or more rights are engaged.")
     if engaged:
         step_box(cfg, "CROSS", "C2")
+        cross.append(("CROSS", "C2"))
+        sign_row(cfg, cross, "cross", "Record the rights taken together")
     st.subheader("Positions at a glance")
     rows = []
     for card in cfg.argument.rights:

@@ -201,14 +201,12 @@ def test_revision_loop_through_the_widgets():
     assert outcome(at) == "O4"  # B5 and B6 of Article 21 are now out of date
     goto(at, ARGUMENT_TITLE)
     at.selectbox(key="w.arg.selected").set_value("CFR-21").run()
-    at.button(key="arg.record.CFR-21.B5").click().run()
     at.selectbox(key="w.arg.CFR-21.B6.code").set_value("AIM_PREVAILS").run()
     at.text_area(key="w.arg.CFR-21.B6.reasons").input("Proxies removed and audited; the remaining interference is limited").run()
-    at.button(key="arg.record.CFR-21.B6").click().run()
+    at.button(key="arg.record.right.CFR-21").click().run()  # one signature records B5 and B6
     assert outcome(at) == "O4"  # the steps across rights relied on the earlier balancing
     goto(at, CROSS_TITLE)
-    for step in ("C1", "C2"):
-        at.button(key=f"arg.record.CROSS.{step}").click().run()
+    at.button(key="arg.record.cross").click().run()
     no_errors(at)
     assert outcome(at) == "O1"
     history = at.session_state["assessment"]["argument"]["rights"]["CFR-21"]["steps"]["B6"]["history"]
@@ -246,3 +244,60 @@ def test_the_rights_at_stake_stay_in_view_and_open_their_argument():
     assert at.session_state["nav"] == ARGUMENT_TITLE
     assert at.subheader[0].value == "Is the interference with Article 21 justified?"
     assert any("✓ Balancing" in c.value for c in at.caption)
+
+
+def test_one_signature_records_every_open_step_of_a_right():
+    from digcon.ui.labels import ARGUMENT_TITLE
+    from test_ui import app, goto, no_errors
+
+    at = app({"argument": {"drop": ["CFR-21.B4", "CFR-21.B6"]}})
+    goto(at, ARGUMENT_TITLE)
+    at.selectbox(key="w.arg.selected").set_value("CFR-21").run()
+    at.selectbox(key="w.arg.CFR-21.B4.code").set_value("NO_LESS_INTRUSIVE").run()
+    at.text_area(key="w.arg.CFR-21.B4.reasons").input("Keyword filters were less accurate").run()
+    at.selectbox(key="w.arg.CFR-21.B6.code").set_value("AIM_PREVAILS").run()  # no reasons yet
+    at.button(key="arg.record.right.CFR-21").click().run()
+    assert any("Recorded 1" in w.value and "Balancing" in w.value for w in at.warning)
+    at.text_area(key="w.arg.CFR-21.B6.reasons").input("Limited, reversible interference").run()
+    at.button(key="arg.record.right.CFR-21").click().run()
+    no_errors(at)
+    state = AssessmentState.model_validate(at.session_state["assessment"])
+    assert ra.read(state, CFG, run_engine(CFG, state, CTX)).rights["CFR-21"].position == ra.CLEAR
+    assert state.argument.rights["CFR-21"].steps["B6"].author == "Fixture assessor"  # pre-filled with the last signer
+
+
+def test_c32_and_c33_are_answered_from_the_argument():
+    from digcon.ui.labels import ARGUMENT_TITLE, PHASE_TITLES
+    from digcon.domain.enums import Phase
+    from digcon.ui.pages.argument import DERIVED
+    from test_ui import app, goto, no_errors
+
+    at = app({"remove_answers": ["C32", "C33"], "argument": {"drop": ["CFR-21.B4"]}})
+    goto(at, ARGUMENT_TITLE)
+    at.selectbox(key="w.arg.selected").set_value("CFR-21").run()
+    at.selectbox(key="w.arg.CFR-21.B4.code").set_value("NO_LESS_INTRUSIVE").run()
+    at.text_area(key="w.arg.CFR-21.B4.reasons").input("Keyword filters were less accurate").run()
+    at.button(key="arg.record.right.CFR-21").click().run()
+    answers = at.session_state["assessment"]["answers"]
+    assert answers["C32"]["detail"] == DERIVED and "Article 21: Keyword filters" in answers["C32"]["value"]
+    assert "Article 8:" in answers["C33"]["value"]
+    state = AssessmentState.model_validate(at.session_state["assessment"])
+    result = run_engine(CFG, state, CTX)
+    assert "EG-01" not in {f.rule_id for f in result.evidence_gaps}  # the workbook finds them answered
+    goto(at, PHASE_TITLES[Phase.WHY])
+    no_errors(at)
+    assert not [t for t in at.text_area if t.key == "w.C32.value"]  # no longer asked
+
+
+def test_an_earlier_written_c32_is_kept():
+    from digcon.ui.labels import ARGUMENT_TITLE
+    from test_ui import app, goto
+
+    at = app({"argument": {"drop": ["CFR-21.B4"]}})
+    before = at.session_state["assessment"]["answers"]["C32"]["value"]
+    goto(at, ARGUMENT_TITLE)
+    at.selectbox(key="w.arg.selected").set_value("CFR-21").run()
+    at.selectbox(key="w.arg.CFR-21.B4.code").set_value("NO_LESS_INTRUSIVE").run()
+    at.text_area(key="w.arg.CFR-21.B4.reasons").input("New reasons").run()
+    at.button(key="arg.record.right.CFR-21").click().run()
+    assert at.session_state["assessment"]["answers"]["C32"]["value"] == before

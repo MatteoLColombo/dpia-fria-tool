@@ -50,7 +50,7 @@ def rerecord(at: AppTest, right: str, step: str) -> AppTest:
     from digcon.ui.labels import ARGUMENT_TITLE
     goto(at, ARGUMENT_TITLE)
     at.selectbox(key="w.arg.selected").set_value(right).run()
-    return at.button(key=f"arg.record.{right}.{step}").click().run()
+    return at.button(key=f"arg.record.right.{right}").click().run()  # one signature for the page
 
 
 def page_text(at: AppTest) -> str:

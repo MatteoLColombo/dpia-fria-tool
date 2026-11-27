@@ -60,7 +60,7 @@ _SYSTEM_ANSWERS = {
     "A3": ("N01", "W01", "C10", "N02", "C38", "C39"),
 }
 _GUARANTEE_ANSWERS = ("C46", "C47", "C48", "C50", "C51", "C52", "C53")
-_NECESSITY_ANSWERS = ("C20", "C22", "Q16", "C31", "C32")
+_NECESSITY_ANSWERS = ("C20", "C22", "Q16", "C31")  # not C32: it is derived from B4 (derived_answers)
 
 
 @dataclass(frozen=True)
@@ -400,6 +400,29 @@ def read(state, cfg, result) -> Positions:
     if overall == NOT_ENGAGED:
         overall = CLEAR
     return Positions(rights, system, overall, complete, missing, ocode(overall, complete))
+
+
+def derived_answers(state, cfg) -> dict[str, str | None]:
+    """C32 and C33 as the argument answers them: the B4 and B6 reasons of every engaged right.
+
+    None: nothing to derive yet (the argument has not reached that step).
+    """
+    rights = engaged(state, cfg)
+    screened = all(current_code(state, cfg, c.id, "S0") for c in cfg.argument.rights)
+    out: dict[str, str | None] = {}
+    for qid, step in (("C32", "B4"), ("C33", "B6")):
+        parts = []
+        for r in rights:
+            rec = _record(state, r, step)
+            if rec and rec.code and rec.reasons.strip() and read_step(state, cfg, r, step).status == CURRENT:
+                parts.append(f"{cfg.argument.right(r).title.split(',')[0]}: {rec.reasons.strip()}")
+        if parts:
+            out[qid] = " | ".join(parts)
+        elif not rights and screened:
+            out[qid] = "Not applicable: no right is engaged (4.1)."
+        else:
+            out[qid] = None
+    return out
 
 
 def governance_departs(state, positions: Positions) -> bool | None:

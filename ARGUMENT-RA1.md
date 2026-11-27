@@ -21,6 +21,16 @@ The fundamental rights question is the centre of the assessment. It has its own 
 
 The sidebar shows the rights at stake and their positions on every page; each opens its argument.
 
+**Recording.** The assessor records a page once, not each step: one signature (name, date, button) for the
+rights at stake, one for the steps shared by every right, one for each right, one for the rights taken
+together. The signer is pre-filled with the last one. Each step still keeps its own record of the facts
+it relied on, so a later change marks only the steps it touches out of date.
+
+**C32 and C33.** The questionnaire no longer asks for the necessity and proportionality reasoning (C32,
+C33). They are answered from the argument: C32 carries the necessity reasons (B4) of every engaged right,
+C33 the balancing reasons (B6). The workbook engine, which still reads them (QUAL-01, EG-01), finds them
+answered. An answer written before RA-1 is kept as written.
+
 Each step is a **determination**: an option stated positively, reasons, sources, evidence, an optional
 dissent with its author, and the name and date of the person who records it. Recording stores what
 the determination relied on. A later change to those facts (the risk, the verified measures, the

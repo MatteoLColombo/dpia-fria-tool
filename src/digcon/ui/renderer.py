@@ -75,7 +75,35 @@ UNRESOLVED_NOTE = {
 }
 
 
+ABSORBED = {"C32": ("necessity", "B4"), "C33": ("balancing", "B6")}
+
+
+def _absorbed(q: QuestionSpec) -> None:
+    """C32 and C33 are no longer asked here: the argument per right answers them (RA-1)."""
+    from .labels import ARGUMENT_TITLE
+    from .pages.argument import DERIVED
+    what, step = ABSORBED[q.id]
+    st.markdown(question_title(q.text, ""), unsafe_allow_html=True)
+    answer = state.store()["answers"].get(q.id) or {}
+    if answer and answer.get("detail") != DERIVED:
+        st.caption(f"Earlier answer, kept as written. New assessments answer this question through the {what} "
+                   f"step ({step}) of each right in {ARGUMENT_TITLE}.")
+        st.write(answer.get("value") or answer.get("state"))
+    elif answer:
+        st.caption(f"Taken from the {what} step ({step}) of each right in {ARGUMENT_TITLE}.")
+        st.write(answer.get("value"))
+    else:
+        st.caption(f"Answered per right through the {what} step ({step}) in {ARGUMENT_TITLE}; filled in here once "
+                   "those steps are recorded.")
+    st.button(f"Open {ARGUMENT_TITLE}", key=f"absorbed.{q.id}", on_click=state.go, args=(ARGUMENT_TITLE,),
+              type="tertiary", icon=":material/arrow_forward:")
+    st.markdown(RULE, unsafe_allow_html=True)
+
+
 def question(cfg: ConfigBundle, q: QuestionSpec) -> None:
+    if q.id in ABSORBED:
+        _absorbed(q)
+        return
     if q.id == 'C31':
         from .alternatives import render
         render()
