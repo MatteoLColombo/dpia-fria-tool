@@ -31,7 +31,7 @@ def render_hard_stops(cfg: ConfigBundle, result: EngineResult) -> None:
                 if i.position in (ra.STOP_PENDING, ra.STOP_CONFIRMED, ra.STOP_EXCLUDED) and i.scope != "WORKBOOK"]
     if referred:
         with st.container(border=True):
-            st.markdown("**Raised by the argument (3.4–3.5)**")
+            st.markdown("**Raised by the argument (4.1–4.2)**")
             for i in referred:
                 where = "the use as a whole" if i.scope == "SYSTEM" else cfg.argument.right(i.scope).title
                 st.caption(f"• {where} — {i.text}")
@@ -73,7 +73,7 @@ def render_rules(cfg: ConfigBundle, result: EngineResult) -> None:
     recorded_gates = set(state.store()["human_gates"])
     st.subheader("Reviewer checks")
     st.caption("Suitability, necessity, safeguards and balancing are no longer checked here: they are steps of the "
-               "argument per right (3.4–3.6).")
+               "argument per right (4.1–4.3).")
     st.caption("Red: this problem is present. Green: this particular problem is not identified. "
                "Yellow: more information is needed. Blue: a neutral fact is confirmed. "
                "These colours record your judgement; they do not certify compliance or evidence adequacy.")
@@ -92,7 +92,7 @@ def render_rules(cfg: ConfigBundle, result: EngineResult) -> None:
     to_verify = {f.rule_id for f in result.verification_requests}
     for spec in cfg.rules.rules:
         manual = [e for e in spec.encoding.elements if e.source is ElementSource.MANUAL]
-        if spec.family in ("HS", "PROP") or not manual:  # PROP-*: absorbed by the argument (3.4-3.6)
+        if spec.family in ("HS", "PROP") or not manual:  # PROP-*: absorbed by the argument (4.1-4.3)
             continue
         mark = " · to be verified" if spec.id in to_verify else ""
         by_api = any(e.id in suggested for e in manual)
@@ -106,7 +106,7 @@ def render_rules(cfg: ConfigBundle, result: EngineResult) -> None:
     pending = [f.rule_id for f in result.pending_reviews if cfg.rule(f.rule_id).family not in ("HS", "PROP")]
     done = [r for r in recorded_gates if cfg.rule(r).family not in ("HS", "PROP") and r not in pending]
     if not pending and not done:
-        st.caption("No legal review pending outside the stop conditions (3.8).")
+        st.caption("No legal review pending outside the stop conditions (4.5).")
     for rid in pending + done:
         st.markdown(f"**{title(rid)}**")
         with st.expander("Technical rule details"):

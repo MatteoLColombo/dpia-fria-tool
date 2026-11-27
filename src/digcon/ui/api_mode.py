@@ -6,7 +6,7 @@ A session is in API mode only when all of these hold:
   * the app was opened with the private link ``?api=<DIGCON_API_LINK_CODE>``.
 Everyone else uses the deterministic tool and sees nothing about the API.
 
-In API mode the interpreter runs when 3.3 or 4.1 is opened, only for reviewer-check rules (never hard
+In API mode the interpreter runs when 3.3 or 5.1 is opened, only for reviewer-check rules (never hard
 stops) whose answers changed since the API last saw them. A value a person sets always wins, and a value
 a person clears is not filled again in that session. DIGCON_API_DAILY_CALLS caps the calls of all
 sessions together (default 300 a day), to protect the credit.
@@ -33,7 +33,7 @@ from . import state
 ACTIVE = "api_mode"
 DISMISSED = "api_dismissed"  # element ids a person has set or cleared: the API leaves them alone
 TRIED = "api_tried"  # rule id -> input digest already sent in this session (no retry loops)
-STATUS = "api_status"  # last run summary, shown in 3.3 / 4.1
+STATUS = "api_status"  # last run summary, shown in 3.3 / 5.1
 RISK_TRIED = "api_risk_tried"  # risk id -> input digest already sent in this session
 RISK_STATUS = "api_risk_status"  # last 3.2 run summary
 # What the API saw, and what a person cleared, belongs to one assessment: a load or a discard starts
@@ -138,7 +138,7 @@ def _todo(cfg: ConfigBundle, current, interp) -> list[tuple[str, list, str]]:
         if rule.family == "HS":
             continue  # hard-stop elements stay human-only until benchmarked
         if rule.family == "PROP":
-            continue  # RA-1: proportionality is argued by a person, step by step, in 3.4-3.6
+            continue  # RA-1: proportionality is argued by a person, step by step, in 4.1-4.3
         els = [e for e in pending_elements(cfg, current, [rule.id]) if e.id not in dismissed]
         if not els:
             continue
@@ -240,7 +240,7 @@ def pending_review() -> list[str]:
 
 
 def notice() -> None:
-    """On 3.3 / 4.1: how many API suggestions await a person, and a short note when the API could not do its job."""
+    """On 3.3 / 5.1: how many API suggestions await a person, and a short note when the API could not do its job."""
     from .labels import RULES_TITLE
 
     waiting = pending_review()

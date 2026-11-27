@@ -876,7 +876,7 @@ class RevisionPlan(_State):
     action: str = ""
     owner: str = ""
     due_date: str = ""
-    measures: list[MitigationId] = []  # catalogue measures linked to this right; verified in 3.7
+    measures: list[MitigationId] = []  # catalogue measures linked to this right; verified in 4.4
     status: Literal["PLANNED", "IN_PROGRESS", "DONE"] = "PLANNED"
 
 

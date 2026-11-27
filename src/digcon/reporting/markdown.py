@@ -18,7 +18,7 @@ from digcon.ui.labels import (
 
 from .text import answer_text
 
-# What stands between the case and a better outcome, in precedence order (as on 4.1).
+# What stands between the case and a better outcome, in precedence order (as on 5.1).
 NEXT = (
     ("evidence_gaps", "Evidence gaps", "Keep the outcome at O4 until resolved."),
     ("open_remediations", "Open remediations", "Keep the outcome at O3 until resolved."),
@@ -160,7 +160,7 @@ def build(cfg: ConfigBundle, state: AssessmentState, result: EngineResult) -> st
     add(f"The export code is derived from the overall position. The workbook's own reading of steps 1–2 "
         f"(rule {result.outcome_rule}) gives {OUTCOME_TITLES[result.outcome]}.")
     add("")
-    add(RECOMMENDATION_NOTE.replace("4.2 Governance decision", "section 10"))
+    add(RECOMMENDATION_NOTE.replace("5.2 Governance decision", "section 10"))
     if not result.closed:
         add("")
         add("**Audit defects: this run is not a valid closure.** " + "; ".join(result.audit_defects))

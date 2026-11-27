@@ -1,8 +1,9 @@
-"""Step 3 sections 3.4–3.6: the rights argument (RA-1).
+"""Step 4 sections 4.1–4.3: the rights argument (RA-1).
 
-3.4 screening of every right of the register, and the steps that concern the use as a whole (A1–A3);
-3.5 the argument for each engaged right (B1–B6, open points);
-3.6 the steps across rights (C1–C2) and the positions at a glance.
+4.1 the rights at stake: every right of the register screened in one table;
+4.2 is the interference justified? the argument for each engaged right, with the steps shared by every
+    right (A1–A3: legality, aim, suitability) at the top, then B1–B6 and open points;
+4.3 the rights taken together: C1–C2 and the positions at a glance.
 
 Each step is a determination with reasons, sources, evidence, an optional dissent, and the name and
 date of the person who records it. Recording stores what the determination relied on: a later change
@@ -180,42 +181,93 @@ def determination(cfg, scope: str, step: str, *, compact: bool = False) -> None:
                 st.caption(f"{h.get('date')} · {h.get('author')} · {names.get(h.get('code'), h.get('code'))} — {h.get('reasons')}")
 
 
-# -- 3.4 screening and the use as a whole --------------------------------------------------
+# -- 4.1 rights at stake (screening) -------------------------------------------------------
+
+SCREEN = {"": "To screen", "ENGAGED": "Engaged", "NOT_ENGAGED": "Not engaged", "UNDETERMINED": "Cannot yet tell"}
+
+
+def _row_evidence(current, card) -> str:
+    """What the evidence step says about this right: the register, and any API suggestion awaiting a person."""
+    bits = []
+    if card.risk_id and card.risk_id in current.risks:
+        bits.append(f"in the risk register ({card.risk_id})")
+    suggestion = current.api_risk_suggestions.get(card.risk_id) if card.risk_id else None
+    if suggestion is not None and suggestion.decision.value == "PENDING":
+        bits.append(f"API suggests: {suggestion.relevance.value.replace('_', ' ').lower()}")
+    return " · ".join(bits)
+
+
+def _record_screening(cfg) -> None:
+    ss = st.session_state
+    author = (ss.get("w.arg.screening.author") or "").strip()
+    day = (ss.get("w.arg.screening.date") or "").strip()
+    incomplete = []
+    for card in cfg.argument.rights:
+        _sync(card.id, "S0")
+        data = (_bucket(card.id) or {}).get("S0")
+        if not data or not data.get("code"):
+            continue
+        current = state.assessment()
+        if ra.read_step(current, cfg, card.id, "S0").status == ra.CURRENT:
+            continue  # already recorded on the present facts
+        data.update(author=author, date=day)
+        _bucket(card.id, create=True)["S0"] = Determination.model_validate(data).model_dump(mode="json")
+        current = state.assessment()
+        missing = ra.missing_fields(cfg, "S0", ra._record(current, card.id, "S0"))
+        if missing:
+            incomplete.append(f"{short_title(card)} ({', '.join(missing)})")
+            continue
+        rec = _bucket(card.id)["S0"]
+        signature = ra.fingerprint(current, cfg, card.id, "S0")
+        snapshot = {k: v for k, v in rec.items() if k != "history"}
+        snapshot["fingerprint"] = signature
+        rec["history"] = [*rec.get("history", []), snapshot]
+        rec["fingerprint"] = signature
+    if incomplete:
+        ss["arg.msg.screening"] = "Not recorded: " + "; ".join(incomplete) + "."
 
 
 def render_screening(cfg, result) -> None:
     st.markdown(
-        "Step 3 builds an argument for each right, as a third party could follow and contest it. Start here: decide "
-        "which rights of the register the use engages, and determine the three steps that concern the use as a whole. "
-        f"The engaged rights are argued in {ARGUMENT_TITLE}."
+        "**Which fundamental rights does this use engage?** Go through every right of the register. A right marked "
+        "*not engaged* needs a reason: an assessment can hide what it does not examine. Each engaged right is then "
+        f"argued in {ARGUMENT_TITLE}."
     )
     st.caption(cfg.argument.meta.disclaimer)
     current = state.assessment()
-    positions = ra.read(current, cfg, result)
-    st.subheader("Screening of rights")
-    st.caption("Every right of the register is screened. A right marked not engaged needs reasons: this is where an "
-               "assessment can hide what it does not examine.")
+    head = st.columns([3, 2, 4, 1])
+    for col, text in zip(head, ("Right", "Engaged?", "Reason", "")):
+        col.caption(text)
     for card in cfg.argument.rights:
-        r = ra.read_step(current, cfg, card.id, "S0")
-        code = ra.current_code(current, cfg, card.id, "S0")
-        mark = {"ENGAGED": "Engaged", "NOT_ENGAGED": "Not engaged", "UNDETERMINED": "Undetermined"}.get(code, "To screen")
-        hint = " · in the risk register" if card.risk_id and card.risk_id in current.risks else ""
-        with st.expander(f"{card.title} · {mark}{hint}", expanded=r.status != ra.CURRENT and bool(hint)):
-            st.caption(card.protects)
-            determination(cfg, card.id, "S0", compact=True)
-    st.subheader("The use as a whole")
-    st.caption("These steps are determined once. Each right's argument relies on them (B6 weighs the aim as achieved).")
-    for step in ra.SYSTEM_STEPS:
-        step_box(cfg, "SYSTEM", step)
+        stored = _stored(card.id, "S0")
+        state.seed(_key(card.id, "S0", "code"), stored.get("code") or "")
+        state.seed(_key(card.id, "S0", "reasons"), stored.get("reasons") or "")
+        reading = ra.read_step(current, cfg, card.id, "S0")
+        mark = "✓" if reading.status == ra.CURRENT else ("●" if stored.get("code") else "○")
+        c1, c2, c3, c4 = st.columns([3, 2, 4, 1], vertical_alignment="center")
+        evidence = _row_evidence(current, card)
+        c1.markdown(f"**{short_title(card)}**" + (f"  \n:gray[{evidence}]" if evidence else ""), help=card.protects)
+        c2.selectbox("Engaged?", list(SCREEN), key=_key(card.id, "S0", "code"), format_func=SCREEN.get,
+                     on_change=_sync, args=(card.id, "S0"), label_visibility="collapsed")
+        c3.text_input("Reason", key=_key(card.id, "S0", "reasons"), on_change=_sync, args=(card.id, "S0"),
+                      label_visibility="collapsed", placeholder="Why the right is, or is not, engaged")
+        c4.markdown(mark, help={"✓": "Recorded", "●": "Not recorded yet", "○": "Not screened"}[mark])
+    c1, c2, c3 = st.columns([2, 2, 2], vertical_alignment="bottom")
+    state.seed("w.arg.screening.author", "")
+    state.seed("w.arg.screening.date", "")
+    c1.text_input("Recorded by", key="w.arg.screening.author")
+    c2.text_input("Date (YYYY-MM-DD)", key="w.arg.screening.date")
+    c3.button("Record the screening", key="arg.record.screening", on_click=_record_screening, args=(cfg,), type="primary")
+    msg = st.session_state.pop("arg.msg.screening", None)
+    if msg:
+        st.warning(msg)
     engaged = ra.engaged(current, cfg)
     if engaged:
-        st.button(f"Continue with the argument for {len(engaged)} engaged right(s)", key="arg.to.rights",
-                  on_click=state.go, args=(ARGUMENT_TITLE,), type="primary")
-    st.caption("Position of the use as a whole: " + badge(max([i.position for i in positions.system if i.scope == "SYSTEM"],
-                                                              key=ra.RANK.get, default=ra.CLEAR)))
+        st.button(f"Next: is the interference justified? ({len(engaged)} right(s) engaged)", key="arg.to.rights",
+                  on_click=state.go, args=(ARGUMENT_TITLE,))
 
 
-# -- 3.5 argument per right ----------------------------------------------------------------
+# -- 4.2 is the interference justified? (argument per right) -------------------------------
 
 
 def _card(card) -> None:
@@ -255,33 +307,62 @@ def _open_points_sync(right: str) -> None:
     rights.setdefault(right, {"steps": {}, "open_points": ""})["open_points"] = st.session_state.get(f"w.arg.{right}.open_points") or ""
 
 
+TRAIL_NAMES = {"A1": "Legality", "A2": "Aim", "A3": "Suitability", "B1": "Context", "B2": "Interference",
+               "B3R": "Limitation", "B3E": "Essence", "B4": "Necessity", "B5": "Guarantees", "B6": "Balancing"}
+
+
+def _trail_mark(reading) -> str:
+    if reading.status != ra.CURRENT:
+        return "●"
+    if reading.effect in ("REVISION", "STOP"):
+        return "⚠"
+    if reading.effect == "UNDETERMINED":
+        return "?"
+    return "✓"
+
+
+def trail(cfg, current, right: str, required: list[str]) -> str:
+    """The argument at a glance: ✓ recorded · ⚠ adverse · ? undetermined · ● to do · ○ not reached."""
+    parts = []
+    for step in ("A1", "A2", "A3", "B1", "B2", "B3R", "B3E", "B4", "B5", "B6"):
+        scope = "SYSTEM" if step.startswith("A") else right
+        mark = _trail_mark(ra.read_step(current, cfg, scope, step)) if (step.startswith("A") or step in required) else "○"
+        parts.append(f"{mark} {TRAIL_NAMES[step]}")
+    return " · ".join(parts)
+
+
 def render_rights(cfg, result) -> None:
     current = state.assessment()
     positions = ra.read(current, cfg, result)
     engaged = ra.engaged(current, cfg)
-    st.markdown(
-        "For each engaged right, in a fixed order: the right in context, the interference, the threshold "
-        "(a right admitting no limitation, or its essence), necessity, guarantees and remedies, and the balancing "
-        "in the strict sense. A step that raises a stop condition ends the argument until the legal review in "
-        f"{REVIEW_TITLE} decides it."
-    )
     if not engaged:
-        st.info(f"No right is engaged yet. Screen the rights in {SCREENING_TITLE}.", icon=":material/info:")
-        st.button("Go to the screening", key="arg.to.screening", on_click=state.go, args=(SCREENING_TITLE,))
+        st.info(f"No right is engaged yet. Decide which rights are at stake in {SCREENING_TITLE}.", icon=":material/info:")
+        st.button("Go to the rights at stake", key="arg.to.screening", on_click=state.go, args=(SCREENING_TITLE,))
         return
-    names = {c.id: c.title for c in cfg.argument.rights}
     state.seed("w.arg.selected", engaged[0])
     if st.session_state["w.arg.selected"] not in engaged:
         st.session_state["w.arg.selected"] = engaged[0]
     right = st.selectbox("Right", engaged, key="w.arg.selected",
-                         format_func=lambda r: f"{names[r]} — {ra.LABELS[positions.rights[r].position]}")
+                         format_func=lambda r: f"{short_title(cfg.argument.right(r))} — {ra.LABELS[positions.rights[r].position]}")
     card = cfg.argument.right(right)
     pos = positions.rights[right]
+    st.subheader(f"Is the interference with {card.title.split(',')[0]} justified?")
+    st.caption(card.title)
     st.markdown(f"Position: {badge(pos.position)}")
+    st.caption(trail(cfg, current, right, pos.required))
     for item in pos.items:
         st.caption(f"• {item.text}")
     _card(card)
     _evidence(cfg, result, current, card)
+
+    shared_open = any(ra.read_step(current, cfg, "SYSTEM", s).status != ra.CURRENT for s in ra.SYSTEM_STEPS)
+    with st.expander("Shared by every right: legality, legitimate aim, suitability (Article 52(1))", expanded=shared_open):
+        st.caption("Determined once for the use. Every right's argument relies on them, and the balancing weighs the "
+                   "aim as the use actually achieves it.")
+        for step in ra.SYSTEM_STEPS:
+            step_box(cfg, "SYSTEM", step)
+
+    st.markdown(f"**The argument for {card.title.split(',')[0]}**")
     for step in ("B1", "B2", "B3R", "B3E", "B4", "B5", "B6"):
         if step not in pos.required:
             continue
@@ -300,14 +381,15 @@ def render_rights(cfg, result) -> None:
                "the balancing out of date: record them again on the changed facts.")
 
 
-# -- 3.6 across rights ---------------------------------------------------------------------
+# -- 4.3 the rights taken together ---------------------------------------------------------
 
 
 def render_cross(cfg, result) -> None:
     current = state.assessment()
     positions = ra.read(current, cfg, result)
     engaged = ra.engaged(current, cfg)
-    st.markdown("Two questions that the argument for one right cannot answer alone. Then the positions at a glance.")
+    st.markdown("**The rights taken together.** Two questions that the argument for one right cannot answer alone, "
+                "then the position of every right.")
     if len(engaged) >= 2:
         step_box(cfg, "CROSS", "C1")
     else:
@@ -338,7 +420,7 @@ def _plan_sync(cfg, right: str) -> None:
     if k in ss:
         plan["measures"] = list(ss[k] or [])
     entry["plan"] = plan
-    # A measure chosen here is activated and linked to this right's risk; it is verified in 3.7.
+    # A measure chosen here is activated and linked to this right's risk; it is verified in 4.4.
     from digcon.domain.models import MitigationRecord
     risk_id = cfg.argument.right(right).risk_id
     for mid in plan.get("measures", []):
@@ -351,7 +433,7 @@ def _plan_sync(cfg, right: str) -> None:
         st.session_state.pop(f"w.mit.{mid}.on", None)
 
 
-PLAN_STATUS = {"PLANNED": "Planned", "IN_PROGRESS": "In progress", "DONE": "Implemented — verify in 3.7"}
+PLAN_STATUS = {"PLANNED": "Planned", "IN_PROGRESS": "In progress", "DONE": "Implemented — verify in 4.4"}
 
 
 def revision_plan(cfg, current, right: str, position: str) -> None:
@@ -385,3 +467,38 @@ def revision_plan(cfg, current, right: str, position: str) -> None:
             st.caption(f"{mid}: {label(rec.status) if rec else 'not activated'}")
         st.button(f"Verify the measures in {MITIGATION_TITLE}", key=f"arg.plan.go.{right}", on_click=state.go,
                   args=(MITIGATION_TITLE,))
+
+
+# -- the rights at stake, always in view (sidebar) -----------------------------------------
+
+
+def short_title(card) -> str:
+    """'Article 21, non-discrimination' -> 'Art. 21 · non-discrimination'."""
+    head, _, rest = card.title.partition(", ")
+    return head.replace("Article", "Art.") + (f" · {rest}" if rest else "")
+
+
+def _open_right(right: str) -> None:
+    st.session_state["w.arg.selected"] = right
+    state.go(ARGUMENT_TITLE)
+
+
+def rights_box(cfg, result) -> None:
+    """The question of the assessment, in view on every page: the rights at stake and their positions."""
+    current = state.assessment()
+    positions = ra.read(current, cfg, result)
+    engaged = ra.engaged(current, cfg)
+    screened = sum(1 for c in cfg.argument.rights if ra.current_code(current, cfg, c.id, "S0"))
+    with st.container(border=True):
+        st.markdown("**Rights at stake**")
+        if not engaged:
+            st.caption(f"{screened} of {len(cfg.argument.rights)} rights screened, none engaged yet.")
+            st.button("Screen the rights", key="box.screen", on_click=state.go, args=(SCREENING_TITLE,),
+                      type="tertiary", icon=":material/arrow_forward:")
+            return
+        for right in engaged:
+            card = cfg.argument.right(right)
+            st.button(f"{short_title(card)}  {badge(positions.rights[right].position)}", key=f"box.{right}",
+                      on_click=_open_right, args=(right,), type="tertiary", width="stretch")
+        if screened < len(cfg.argument.rights):
+            st.caption(f"{len(cfg.argument.rights) - screened} rights still to screen.")

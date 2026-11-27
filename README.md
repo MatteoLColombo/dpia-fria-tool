@@ -22,16 +22,16 @@ it, and the audit trail records both.
 
 ## Using it
 
-The assessment runs in four steps, shown in the left rail:
+The assessment runs in five steps, shown in the left rail:
 
 1. **Assessment framework**: assessment workspace, assessment scope, WHAT, HOW, WHY.
 2. **Regulatory requirements**: applicable assessment requirements, then provider obligations
    (Art. 9) and the deployer FRIA (Art. 27), which open only when the step 1 answers call for them.
-3. **Rights assessment**: stakeholder involvement, fundamental rights risks, legal and procedural
-   checks, then an argument per right — screening, the use as a whole (legality, aim, suitability),
-   for each engaged right the interference, threshold, necessity, guarantees and balancing, and the
-   steps across rights — the action plan and the stop conditions.
-4. **Findings and decision**: whether the assessment is complete and the position for each right
+3. **Evidence on harms**: stakeholder involvement, harms and risk ratings, legal and procedural checks.
+4. **Fundamental rights**: the rights at stake, then for each one "is the interference justified?" —
+   legality, aim and suitability, the threshold, necessity, guarantees and the balancing — the rights
+   taken together, the action plan and the stop conditions.
+5. **Findings and decision**: whether the assessment is complete and the position for each right
    and overall, then the governance decision, which a person records with reasons when it departs
    from the position.
 

@@ -227,7 +227,7 @@ def render(cfg, result):
             st.caption(' · '.join(info['kinds']))
             current = state.assessment()
             if rid.startswith('HS'):
-                st.caption('Next: review the facts and the legal determination in section 3.5.')
+                st.caption('Next: review the facts and the legal determination in section 4.5.')
                 st.button('Open this stop review', key=f'plan.stop.{rid}', on_click=state.go, args=(REVIEW_TITLE,))
             else:
                 st.caption('Next: ' + next_step(current.action_plan.get(rid), approved(current, rid)))

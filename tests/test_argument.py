@@ -10,6 +10,7 @@ from digcon import argument as ra
 from digcon.config import default_config
 from digcon.domain.enums import RuleElementState
 from digcon.engine import run_engine
+from digcon.domain.models import AssessmentState
 from engine_support import CTX, build_state, sign_argument
 from test_engine import APPROVED_ACTION
 
@@ -212,3 +213,36 @@ def test_revision_loop_through_the_widgets():
     assert outcome(at) == "O1"
     history = at.session_state["assessment"]["argument"]["rights"]["CFR-21"]["steps"]["B6"]["history"]
     assert [h["code"] for h in history] == ["AIM_PREVAILS"]  # the earlier determination came from the fixture
+
+
+def test_rights_at_stake_are_screened_in_one_table_and_recorded_once():
+    from digcon.ui.labels import SCREENING_TITLE
+    from test_ui import app, goto, no_errors
+
+    at = goto(app({"argument": {"drop": ["CFR-35.S0", "CFR-47.S0"]}}), SCREENING_TITLE)
+    no_errors(at)
+    at.selectbox(key="w.arg.CFR-35.S0.code").set_value("NOT_ENGAGED").run()
+    at.text_input(key="w.arg.CFR-35.S0.reasons").input("No health care context").run()
+    at.selectbox(key="w.arg.CFR-47.S0.code").set_value("NOT_ENGAGED").run()  # no reason given
+    at.text_input(key="w.arg.screening.author").input("F. Paolucci").run()
+    at.text_input(key="w.arg.screening.date").input("2026-11-27").run()
+    at.button(key="arg.record.screening").click().run()
+    assert any("Art. 47" in w.value and "reasons" in w.value for w in at.warning)
+    state = AssessmentState.model_validate(at.session_state["assessment"])
+    assert ra.read_step(state, CFG, "CFR-35", "S0").status == ra.CURRENT
+    assert ra.read_step(state, CFG, "CFR-47", "S0").status == ra.MISSING
+    assert state.argument.rights["CFR-35"].steps["S0"].author == "F. Paolucci"
+
+
+def test_the_rights_at_stake_stay_in_view_and_open_their_argument():
+    from digcon.ui.labels import ARGUMENT_TITLE
+    from test_ui import app, no_errors
+
+    at = app({})
+    no_errors(at)
+    labels = [b.label for b in at.sidebar.button if b.key.startswith("box.")]
+    assert any("Art. 21" in x for x in labels) and any("Art. 8" in x for x in labels)
+    at.sidebar.button(key="box.CFR-21").click().run()
+    assert at.session_state["nav"] == ARGUMENT_TITLE
+    assert at.subheader[0].value == "Is the interference with Article 21 justified?"
+    assert any("✓ Balancing" in c.value for c in at.caption)

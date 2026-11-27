@@ -46,6 +46,7 @@ from .labels import (
     STEP_ANALYSIS,
     STEP_CORE,
     STEP_OUTCOME,
+    STEP_RIGHTS,
     STEP_TEXT,
 )
 from .pages import argument, mitigation, questionnaire, result, review, risks, routing, sep, start
@@ -99,6 +100,8 @@ def _steps() -> dict[str, list[tuple[str, object]]]:
             (SEP_TITLE, sep.render),
             (RISKS_TITLE, risks.render),
             (RULES_TITLE, review.render_rules),
+        ],
+        STEP_RIGHTS: [
             (SCREENING_TITLE, argument.render_screening),
             (ARGUMENT_TITLE, argument.render_rights),
             (CROSS_TITLE, argument.render_cross),
@@ -211,6 +214,8 @@ def _menu(cfg, steps: dict[str, list], res: EngineResult | None, marks: dict[str
                                 if i.position == ra.REVISION)
                 st.caption(f"{revisions} revisions required · {len(res.verification_requests)} to verify")
             _save_block(cfg)
+        if res is not None:
+            argument.rights_box(cfg, res)
         for n, (step, items) in enumerate(steps.items(), 1):
             st.markdown(f'<div class="digcon-step">Step {n} · {step.split(" — ", 1)[1]}</div>', unsafe_allow_html=True)
             answered, total = counts.get(step, (0, 0))
@@ -305,7 +310,7 @@ def main() -> None:
         )
     if st.session_state.pop(state.LANDING, False) and res is not None:
         st.session_state[NAV] = _landing(cfg, res)
-        st.rerun()  # the landing section may be 4.1, where API mode runs before the engine
+        st.rerun()  # the landing section may be 5.1, where API mode runs before the engine
 
     steps = _steps()
     sections = {title: render for items in steps.values() for title, render in items}

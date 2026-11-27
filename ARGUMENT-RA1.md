@@ -7,17 +7,19 @@ decisions 1–3.
 
 ## What changes
 
-Step 3 is now an argument per right, which a third party can follow and contest:
+The fundamental rights question is the centre of the assessment. It has its own step, after the evidence:
 
-| Section | Content |
+| Step / section | Content |
 |---|---|
-| 3.1–3.2 | Stakeholder involvement; the risk register, now evidence of the intensity of an interference |
-| 3.3 Legal and procedural checks | The workbook's reviewer checks, without the PROP-* checks |
-| 3.4 Rights screening, use as a whole | Every right of the register screened (engaged / not engaged with reasons); A1 legality, A2 legitimate aim, A3 suitability |
-| 3.5 Argument per right | B1 right in context, B2 interference, B3 threshold (regime, essence), B4 necessity, B5 guarantees and remedies, B6 balancing in the strict sense, open points, revision plan |
-| 3.6 Across rights | C1 cumulative interference, C2 conflicts between rights; positions at a glance |
-| 3.7 Safeguards and action plan | Unchanged; measures carry their role (necessity, safeguard, remedy) |
-| 3.8 Stop conditions | HS01–HS10, with the stops raised by the argument |
+| Step 3 — Evidence on harms | 3.1 stakeholder involvement; 3.2 harms and risk ratings (with the API suggestions); 3.3 the workbook's legal and procedural checks, without PROP-* |
+| 4.1 Rights at stake | One table: every right of the register marked engaged / not engaged / cannot yet tell, with a reason, recorded once |
+| 4.2 Is the interference justified? | One page per engaged right, headed by that question, with a trail of the steps (✓ ⚠ ? ● ○). At the top, the steps shared by every right: A1 legality, A2 legitimate aim, A3 suitability. Then B1 right in context, B2 interference, B3 threshold (regime, essence), B4 necessity, B5 guarantees and remedies, B6 balancing, open points, revision plan |
+| 4.3 The rights taken together | C1 cumulative interference, C2 conflicts between rights; positions at a glance |
+| 4.4 Safeguards and action plan | Unchanged; measures carry their role (necessity, safeguard, remedy) |
+| 4.5 Stop conditions | HS01–HS10, with the stops raised by the argument |
+| Step 5 | 5.1 findings (completeness and position per right), 5.2 governance decision |
+
+The sidebar shows the rights at stake and their positions on every page; each opens its argument.
 
 Each step is a **determination**: an option stated positively, reasons, sources, evidence, an optional
 dissent with its author, and the name and date of the person who records it. Recording stores what

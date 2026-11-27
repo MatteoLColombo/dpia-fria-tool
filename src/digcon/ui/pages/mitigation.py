@@ -1,4 +1,4 @@
-"""Section 3.4: mitigation plan — candidate measures of 05A (NOT ACTIVATED until triggered), activated and verified by the user."""
+"""Section 4.4: mitigation plan — candidate measures of 05A (NOT ACTIVATED until triggered), activated and verified by the user."""
 
 from __future__ import annotations
 

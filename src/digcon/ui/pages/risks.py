@@ -97,7 +97,7 @@ def render(cfg: ConfigBundle, result: EngineResult) -> None:
     st.markdown(
         "Include the risks relevant to this case **from the DIGCON catalogue** and rate them; new risks cannot be "
         "added (RSEL-01). Severity = MAX(scale, scope, reversibility); level = severity × probability.\n\n"
-        "Rate the **residual** dimensions only once a linked measure is VERIFIED EFFECTIVE (3.4). "
+        "Rate the **residual** dimensions only once a linked measure is VERIFIED EFFECTIVE (4.4). "
         "Until then the residual risk stays empty."
     )
     suggested = suggestions(cfg, result)
@@ -142,7 +142,7 @@ def render(cfg: ConfigBundle, result: EngineResult) -> None:
             with st.container(border=True):
                 st.markdown("**Initial**")
                 _dims(spec.id, "", stored)
-                st.markdown("**Residual** :gray[after a linked measure is VERIFIED EFFECTIVE (3.4)]")
+                st.markdown("**Residual** :gray[after a linked measure is VERIFIED EFFECTIVE (4.4)]")
                 _dims(spec.id, "residual_", stored)
             state.seed(f"w.risk.{spec.id}.refs", "\n".join(stored.get("evidence_refs", [])))
             st.text_area("Evidence references (one per line)", key=f"w.risk.{spec.id}.refs", height=68,
