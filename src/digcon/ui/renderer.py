@@ -87,14 +87,14 @@ def _absorbed(q: QuestionSpec) -> None:
     answer = state.store()["answers"].get(q.id) or {}
     if answer and answer.get("detail") != DERIVED:
         st.caption(f"Earlier answer, kept as written. New assessments answer this question through the {what} "
-                   f"step ({step}) of each right in {ARGUMENT_TITLE}.")
+                   f"step ({step}) of each right, in section {ARGUMENT_TITLE.split(' ')[0]}.")
         st.write(answer.get("value") or answer.get("state"))
     elif answer:
-        st.caption(f"Taken from the {what} step ({step}) of each right in {ARGUMENT_TITLE}.")
+        st.caption(f"Taken from the {what} step ({step}) of each right, in section {ARGUMENT_TITLE.split(' ')[0]}.")
         st.write(answer.get("value"))
     else:
-        st.caption(f"Answered per right through the {what} step ({step}) in {ARGUMENT_TITLE}; filled in here once "
-                   "those steps are recorded.")
+        st.caption(f"Answered per right through the {what} step ({step}), in section {ARGUMENT_TITLE.split(' ')[0]}; "
+                   "filled in here once those steps are recorded.")
     st.button(f"Open {ARGUMENT_TITLE}", key=f"absorbed.{q.id}", on_click=state.go, args=(ARGUMENT_TITLE,),
               type="tertiary", icon=":material/arrow_forward:")
     st.markdown(RULE, unsafe_allow_html=True)

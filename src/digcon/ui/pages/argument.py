@@ -285,7 +285,7 @@ def render_screening(cfg, result) -> None:
     st.markdown(
         "**Which fundamental rights does this use engage?** Go through every right of the register. A right marked "
         "*not engaged* needs a reason: an assessment can hide what it does not examine. Each engaged right is then "
-        f"argued in {ARGUMENT_TITLE}."
+        f"argued in the next section, {ARGUMENT_TITLE}"
     )
     st.caption(cfg.argument.meta.disclaimer)
     current = state.assessment()
@@ -307,8 +307,9 @@ def render_screening(cfg, result) -> None:
                       label_visibility="collapsed", placeholder="Why the right is, or is not, engaged")
         c4.markdown(mark, help={"✓": "Recorded", "●": "Not recorded yet", "○": "Not screened"}[mark])
     c1, c2, c3 = st.columns([2, 2, 2], vertical_alignment="bottom")
-    state.seed("w.arg.screening.author", "")
-    state.seed("w.arg.screening.date", "")
+    last = [r for r in (_stored(c.id, "S0") for c in cfg.argument.rights) if r.get("author")]
+    state.seed("w.arg.screening.author", last[-1]["author"] if last else "")
+    state.seed("w.arg.screening.date", last[-1]["date"] if last else "")
     c1.text_input("Recorded by", key="w.arg.screening.author")
     c2.text_input("Date (YYYY-MM-DD)", key="w.arg.screening.date")
     c3.button("Record the screening", key="arg.record.screening", on_click=_record_screening, args=(cfg,), type="primary")
