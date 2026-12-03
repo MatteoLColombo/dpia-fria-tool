@@ -296,6 +296,7 @@ def main() -> None:
     if st.session_state.get(NAV) == RISKS_TITLE and api_mode.refresh_risks(cfg):
         st.rerun()  # the next run autosaves the suggestions the API just made
     try:
+        argument.sync_derived_answers(cfg)  # C32 / C33 follow the argument on every run, not only on Record
         res = run_engine(
             cfg,
             state.assessment(),

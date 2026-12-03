@@ -289,6 +289,21 @@ def test_c32_and_c33_are_answered_from_the_argument():
     assert not [t for t in at.text_area if t.key == "w.C32.value"]  # no longer asked
 
 
+def test_c32_follows_the_argument_when_the_facts_change():
+    """A change that puts B4 out of date clears the derived C32 at once, not at the next Record."""
+    from digcon.ui.pages.argument import DERIVED
+    from test_ui import app
+
+    at = app({"remove_answers": ["C32", "C33"]})
+    answers = at.session_state["assessment"]["answers"]
+    assert answers["C32"]["detail"] == DERIVED  # derived on the first run, without pressing Record
+    store = at.session_state["assessment"]
+    store["answers"]["C20"] = {**store["answers"]["C20"], "value": "A different necessity statement"}
+    at.session_state["assessment"] = store
+    at.run()
+    assert "C32" not in at.session_state["assessment"]["answers"]  # B4 is out of date for every right
+
+
 def test_an_earlier_written_c32_is_kept():
     from digcon.ui.labels import ARGUMENT_TITLE
     from test_ui import app, goto
